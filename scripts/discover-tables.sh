@@ -33,9 +33,17 @@ fi
 echo "📁 Found $MIGRATION_COUNT migration files"
 echo ""
 
-# Extract table names
+# Extract table names (migrations use public.name or bare name, not quoted identifiers)
+# Strip CREATE TABLE [IF NOT EXISTS], drop everything from "(" onward, then drop public. prefix
 TABLES=$(grep -h "CREATE TABLE" supabase/migrations/*.sql 2>/dev/null | \
-  sed -E 's/.*CREATE TABLE[^"]*"([^"]+)".*/\1/' | \
+  sed -E '
+    s/^[[:space:]]*CREATE[[:space:]]+TABLE[[:space:]]+(IF[[:space:]]+NOT[[:space:]]+EXISTS[[:space:]]+)?//I
+    s/[[:space:]]*\(.*//
+    s/^public\.//
+    s/^"public"\."([^"]+)"/\1/
+    s/^"([^"]+)"/\1/
+  ' | \
+  sed '/^$/d' | \
   sort -u)
 
 if [ -z "$TABLES" ]; then
